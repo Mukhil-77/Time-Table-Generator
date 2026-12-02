@@ -1,0 +1,49 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi"
+    },
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite"
+    },
+    "common": {
+      "root": "libs/common",
+      "framework": "fastapi"
+    },
+    "academic": {
+      "root": "services/academic",
+      "framework": "fastapi"
+    },
+    "ai": {
+      "root": "services/ai",
+      "framework": "fastapi"
+    },
+    "auth": {
+      "root": "services/auth",
+      "framework": "fastapi"
+    },
+    "gateway": {
+      "root": "services/gateway",
+      "framework": "fastapi"
+    },
+    "report": {
+      "root": "services/report",
+      "framework": "fastapi"
+    },
+    "schedule": {
+      "root": "services/schedule",
+      "framework": "fastapi"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "app"
+      }
+    }
+  ]
+}
