@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: tt-common
+Version: 1.0.0
+Summary: Shared building blocks for the Timetable Platform microservices
+Requires-Python: >=3.10
+Requires-Dist: fastapi>=0.110
+Requires-Dist: sqlmodel>=0.0.16
+Requires-Dist: pyjwt>=2.8
+Requires-Dist: httpx>=0.27

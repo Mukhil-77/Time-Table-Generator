@@ -1,0 +1,11 @@
+[project]
+name = "tt-common"
+version = "1.0.0"
+description = "Shared building blocks for the Timetable Platform microservices"
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.110", "sqlmodel>=0.0.16", "pyjwt>=2.8", "httpx>=0.27"]
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools]
+packages = ["tt_common"]

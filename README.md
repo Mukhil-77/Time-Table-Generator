@@ -1,99 +1,68 @@
-# Timetable Generation Web Application
+# Timetable & Substitution Management Platform
 
-## Notice
-**This project is private and not intended for public use, modification, or distribution. It is for personal or authorized use only. Unauthorized use is strictly prohibited.**
+A production-style, microservice version of the college timetable system: clash-free timetables from a CP-SAT solver,
+a drag-and-drop **Timetable Builder**, substitutions, rooms, reports, PDF/Excel export in the college format,
+role-based access, an audit log and an AI assistant — with **full CRUD for every entity**.
 
-## Overview
-This project is a **Timetable Generation Web Interface** built using **Streamlit**, **PyTorch**, and **Matplotlib**. It generates optimized weekly timetables for courses, teachers, rooms, and timeslots, ensuring constraints like room capacity, teacher availability, and no scheduling conflicts are met. The application features a user-friendly interface for configuring parameters and visualizing or downloading the generated timetable.
+```
+ Browser (React + TypeScript SPA)
+        │  https / JSON
+ ┌──────▼───────┐   JWT check · rate limit · security headers · serves the SPA
+ │   gateway    │
+ └─┬──┬──┬──┬──┬┘
+   │  │  │  │  └────────► ai-service        request → short action plan (NVIDIA NIM)
+   │  │  │  └───────────► report-service    dashboard analytics · workload · PDF / Excel
+   │  │  └──────────────► schedule-service  config · timetable versions · CP-SAT · validation · drag & drop · rooms · substitutions
+   │  └─────────────────► academic-service  departments · classes · subjects · faculty · rooms
+   └────────────────────► auth-service      users · login (JWT) · roles · audit log
+ each service owns its own database (SQLite locally, PostgreSQL in docker-compose)
+```
 
-## Features
-- **Configurable Parameters**: Adjust the number of courses, teachers, rooms, and timeslots via a sidebar interface.
-- **Constraint-Based Scheduling**: Ensures:
-  - No teacher or room is double-booked in the same timeslot.
-  - Room capacities are sufficient for course sizes.
-  - Predefined course-to-teacher mappings are respected.
-- **Visualization**: Displays timetables as tables for each day of the week using Matplotlib.
-- **CSV Export**: Download the generated timetable as a CSV file.
-- **Course and Teacher Info**: Provides a summary table of courses and their assigned teachers.
-- **Error Handling**: Validates input parameters to prevent out-of-bounds errors.
+## Quick start (Windows)
+1. Install **Python 3.10+** (tick "Add python.exe to PATH").
+2. **setup.bat** – creates a virtual environment, installs packages, generates strong secrets in `.env`, and asks for your
+   **NVIDIA API key** (press Enter to skip; add `NVIDIA_API_KEY=` to `.env` later). `frontend/dist` is pre-built; Node is only needed to rebuild it.
+3. **seed.bat** *(optional)* – sample college: 5 departments, 40 faculty, 90 subjects, 15 classes, 26 rooms and a published timetable.
+   Without it the application starts **empty**. `seed.bat --clear` empties it again; `--no-generate` skips the solver.
+4. **run.bat** – starts all five services and the gateway, opens http://localhost:8000.
+5. **test.bat** – runs the automated tests.
 
-## Technologies Used
-- **Python**: Core programming language.
-- **Streamlit**: For building the web interface.
-- **PyTorch**: For the neural network model that optimizes timetable assignments.
-- **Matplotlib**: For rendering timetable and information tables.
-- **Pandas**: For handling data and generating CSV output.
-- **CUDA Support**: Utilizes GPU acceleration if available.
+Sign in: `admin@college.edu / admin123` (change it!). Seed also creates `coordinator@college.edu / coord1234` and `jt@college.edu / faculty1234`.
 
-## Installation
-*Note: Installation is restricted to authorized users only.*
-1. Clone the repository (if granted access):
-   ```bash
-   git clone https://github.com/your-username/timetable-generation.git
-   cd timetable-generation
-   ```
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Create a `requirements.txt` file with:
-   ```
-   streamlit
-   torch
-   matplotlib
-   pandas
-   ```
+## Docker (PostgreSQL, one container per service)
+```
+cp .env.example .env      # set JWT_SECRET, SERVICE_TOKEN, ADMIN_PASSWORD, POSTGRES_PASSWORD, NVIDIA_API_KEY
+docker compose up --build
+```
+With `APP_ENV=production` every service refuses to start on development secrets or the default admin password.
 
-## Usage
-*Note: Usage is restricted to authorized users only.*
-1. Run the Streamlit app:
-   ```bash
-   streamlit run app.py
-   ```
-2. Open your browser to `http://localhost:8501`.
-3. Configure the parameters in the sidebar:
-   - Number of Courses (max 10)
-   - Number of Teachers (max 5)
-   - Number of Rooms (max 4)
-   - Number of Timeslots (min 5)
-4. Select a day or "All" to view the timetable.
-5. Click "Generate Timetable" to train the model and display results.
-6. Optionally, download the timetable as a CSV file.
+## Repository layout
+```
+libs/common/tt_common/     shared: settings, db, JWT + roles, generic CRUD router, audit + service clients, layout helpers
+services/gateway/          API gateway + static hosting of the SPA
+services/auth/             users, login, change-password, audit log
+services/academic/         departments, classes, subjects, faculty, rooms (+ /snapshot)
+services/schedule/         config, timetables, solver, ops (validation, move/swap, rooms), substitutions
+services/report/           dashboard, workload, rooms, PDF/Excel export
+services/ai/               natural-language request → action plan
+frontend/                  React 18 + TypeScript + Vite   (src/pages, src/components, src/store, src/api)
+scripts/                   run_all.py (launcher), seed.py, setup_env.py
+tests/                     pytest (per service + cross-service + gateway) and tests/e2e/ui_smoke.py (Playwright)
+docs/ARCHITECTURE.md       design, API reference, security, operations
+```
+See **docs/ARCHITECTURE.md** for the API reference and design decisions.
 
-## Code Structure
-- **`app.py`**: Main script containing the Streamlit app, model definition, and timetable generation logic.
-- **Model**: A PyTorch neural network (`TimetableModel`) that embeds courses, teachers, rooms, and timeslots to compute assignment scores.
-- **Constraints**: Penalties are applied for:
-  - Teacher or room conflicts in the same timeslot.
-  - Room capacity violations.
-- **Visualization**: Uses Matplotlib to create timetable and course-teacher information tables.
-- **Data**:
-  - Fixed course sizes, room capacities, and teacher assignments.
-  - Configurable parameters for flexibility.
+## Feature map (screens modelled on the reference dashboards)
+| Screen | What you can do |
+|---|---|
+| Dashboard | counts, workload donut, room utilisation, busiest faculty, today's substitutions, conflict checklist, recent activity |
+| Timetable Builder | versions, class / faculty views, filters, highlight faculty, **drag & drop** move/swap, unscheduled-lessons tray, room view, Check Conflicts, Auto Arrange, publish / unpublish, clone, rename, delete |
+| Departments, Classes, Subjects, Faculty, Rooms | search, sort, filter, pagination, create / edit / delete, bulk select + bulk delete, department-grouped tick lists with Select all |
+| Periods & Breaks | start time, periods, per-period lengths, working days, breaks as "after period N + minutes", **automatic closing time**, Free Class fill |
+| Workload / Reports | faculty load, room utilisation, PDF (college format) and Excel exports |
+| Substitutions | CRUD with availability validation against the published timetable |
+| Users / Audit Log | admin only |
+| AI Assistant | Auto / Ask-on-conflict / Review-every-step modes; only timetable requests; compact prompts |
 
-## How It Works
-1. **Input Validation**: Ensures user inputs do not exceed predefined limits.
-2. **Model Training**: A PyTorch model learns to assign courses to rooms and timeslots while respecting constraints.
-3. **Assignment Extraction**: Greedily selects high-scoring assignments that satisfy constraints.
-4. **Timetable Formatting**: Converts assignments into a visual table with time slots, including breaks and lunch.
-5. **Output**: Displays timetables for selected days and provides a CSV download option.
-
-## Example Output
-- **Timetable**: A table showing course assignments (e.g., `c0(t0)`) for each room and timeslot, formatted with class, break, and lunch periods.
-- **Course-Teacher Info**: A table listing course IDs, names, teacher IDs, and teacher names.
-- **CSV**: A downloadable file with columns for Day, Room, Timeslot, Course, and Teacher.
-
-## Limitations
-- Fixed data for course sizes, room capacities, and teacher assignments.
-- Maximum limits on courses (10), teachers (5), and rooms (4).
-- Minimum of 5 timeslots to accommodate class-break-lunch structure.
-- Training time may vary depending on hardware (CUDA support recommended).
-
-## Future Improvements
-- Allow dynamic course-to-teacher mappings via user input.
-- Support more flexible time slot configurations (e.g., custom break/lunch durations).
-- Optimize training for faster convergence.
-- Add support for multi-week schedules or additional constraints (e.g., teacher preferences).
-
-## License
-This project is private and all rights are reserved. Unauthorized use, modification, or distribution is prohibited.
+## Roles
+`admin` everything · `coordinator` manage data, timetables, substitutions, AI · `faculty` read-only, sees own timetable.
