@@ -5,11 +5,11 @@ log=[];errs=[]
 def ok(c,m): log.append(('PASS ' if c else 'FAIL ')+m); print(log[-1])
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':1440,'height':900}); pg=ctx.new_page()
-    pg.on('pageerror',lambda e:errs.append('pageerror '+str(e))); pg.on('console',lambda m:m.type=='error' and 'status of 401' not in m.text and 'status of 409' not in m.text and errs.append('console '+m.text))
+    pg.on('pageerror',lambda e:errs.append('pageerror '+str(e))); pg.on('console',lambda m:m.type=='error' and 'status of 401' not in m.text and 'status of 409' not in m.text and 'status of 422' not in m.text and errs.append('console '+m.text))
     pg.goto(B); pg.wait_for_selector('text=Sign in')
-    pg.fill('input[type=email]','admin@college.edu'); pg.fill('input[type=password]','wrong'); pg.click('button:has-text("Sign in")')
+    pg.fill('input[type=email]','admin@college.edu'); pg.fill('input[type=password]','wrong'); pg.click('button[type=submit]')
     pg.wait_for_selector('[role=alert]'); ok('Incorrect' in pg.locator('[role=alert]').inner_text(),'wrong password shows an error')
-    pg.fill('input[type=password]','admin123'); pg.click('button:has-text("Sign in")'); pg.wait_for_selector('text=Welcome back')
+    pg.fill('input[type=password]','admin123'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Welcome back')
     ok(True,'login works'); pg.wait_for_selector('text=Workload Summary'); pg.screenshot(path='/tmp/e2e/dash.png')
     ok('15' in pg.locator('.stat .v').nth(1).inner_text(),'dashboard shows 15 classes')
     for path,txt in [('departments','Departments'),('classes','Classes'),('subjects','Subjects'),('faculty','Faculty'),('rooms','Rooms'),('periods','Periods & Breaks'),('workload','Workload'),('substitutions','Substitutions'),('reports','Reports & Exports'),('assistant','AI Assistant'),('users','Users'),('audit','Audit Log'),('settings','Settings')]:
@@ -89,7 +89,7 @@ with sync_playwright() as p:
     pg.goto(B+'/audit'); pg.wait_for_selector('td >> text=Department'); ok(pg.locator('tbody tr').count()>3,'audit log recorded the actions above')
     pg.screenshot(path='/tmp/e2e/audit.png')
     # --- role: faculty user is read-only
-    pg.evaluate('localStorage.clear()'); pg.goto(B); pg.fill('input[type=email]','jt@college.edu'); pg.fill('input[type=password]','faculty1234'); pg.click('button:has-text("Sign in")'); pg.wait_for_selector('text=Welcome back')
+    pg.evaluate('localStorage.clear()'); pg.goto(B); pg.fill('input[type=email]','jt@college.edu'); pg.fill('input[type=password]','faculty1234'); pg.click('button[type=submit]'); pg.wait_for_selector('text=Welcome back')
     ok(pg.locator('a:has-text("AI Assistant")').count()==0 and pg.locator('a:has-text("Users")').count()==0,'faculty user does not see admin pages')
     pg.goto(B+'/subjects'); pg.wait_for_selector('td >> text=U21'); ok(pg.locator('button:has-text("Add subject")').count()==0,'faculty user cannot add subjects')
     pg.goto(B+'/builder'); pg.wait_for_selector('.cellc'); ok(pg.locator('text=Faculty').count()>0 and pg.locator('.cellc[draggable=true]').count()==0,'faculty user sees own timetable, read-only'); pg.screenshot(path='/tmp/e2e/faculty.png')

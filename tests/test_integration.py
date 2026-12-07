@@ -8,13 +8,14 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from conftest import hdr
+from tt_common import settings
 
 A = hdr("admin")
 apps: dict = {}
 
 
-def fake_call(service, path, token=None, method="GET", json=None, params=None, timeout=20.0):
-    h = {"Authorization": token} if token else {"X-Service-Token": "dev-service-token"}
+def fake_call(service, path, token=None, method="GET", json=None, params=None, timeout=20.0, tenant=None):
+    h = {"Authorization": token} if token else {"X-Service-Token": settings.SERVICE_TOKEN, "X-Tenant-Id": str(tenant or 1)}
     r = apps[service].request(method, path, headers=h, json=json, params=params)
     if r.status_code >= 400:
         raise HTTPException(r.status_code, r.json().get("detail", r.text))
@@ -29,7 +30,7 @@ def net():
     import schedule_service.main as sch
     sch.call = fake_call
     rep.call = fake_call
-    sch._snap["v"] = None
+    sch._snap.clear()
     sch.snapshot.__globals__["call"] = fake_call
     with TestClient(acad.app) as a, TestClient(sch.app) as s, TestClient(rep.app) as r, TestClient(auth.app) as u:
         from sqlmodel import Session, delete
@@ -97,7 +98,7 @@ def test_gateway_proxies_authenticates_and_protects(net):
     assert c.get("/api/academic/departments").status_code == 401
     assert c.get("/api/academic/departments", headers={"Authorization": "Bearer junk"}).status_code == 401
     assert c.post("/api/auth/audit", headers={**H}, json={"service": "x", "action": "y", "entity": "z"}).status_code == 403  # internal only
-    assert c.get("/api/academic/departments", headers={**H, "X-Service-Token": "dev-service-token"}).status_code == 200  # header is stripped, JWT still required
+    assert c.get("/api/academic/departments", headers={**H, "X-Service-Token": settings.SERVICE_TOKEN}).status_code == 200  # header is stripped, JWT still required
     assert c.get("/api/nope/x", headers=H).status_code == 404
     r = c.get("/api/academic/departments", headers=H)
     assert r.headers["x-frame-options"] == "DENY" and "default-src 'self'" in r.headers["content-security-policy"]

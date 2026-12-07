@@ -3,7 +3,7 @@ import { api, getToken, setToken, setUnauthorizedHandler } from "./api";
 import type { Snapshot, User } from "./types";
 import { classLabel } from "./util";
 
-interface AuthCtx { user: User | null; ready: boolean; login(email: string, password: string): Promise<void>; logout(): void }
+interface AuthCtx { user: User | null; ready: boolean; login(email: string, password: string): Promise<void>; signup(organization: string, name: string, email: string, password: string): Promise<void>; reloadUser(): Promise<void>; logout(): void }
 const Auth = createContext<AuthCtx>(null as any);
 export const useAuth = () => useContext(Auth);
 
@@ -21,7 +21,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(r.access_token);
     setUser(r.user);
   };
-  return <Auth.Provider value={{ user, ready, login, logout }}>{children}</Auth.Provider>;
+  const signup = async (organization: string, name: string, email: string, password: string) => {
+    const r = await api.post("/auth/signup", { organization, name, email, password });
+    setToken(r.access_token);
+    setUser(r.user);
+  };
+  const reloadUser = async () => setUser(await api.get("/auth/me"));
+  return <Auth.Provider value={{ user, ready, login, signup, reloadUser, logout }}>{children}</Auth.Provider>;
 }
 
 const EMPTY: Snapshot = { departments: [], rooms: [], classes: [], subjects: [], faculty: [] };

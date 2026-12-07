@@ -27,7 +27,12 @@ role-based access, an audit log and an AI assistant — with **full CRUD for eve
 4. **run.bat** – starts all five services and the gateway, opens http://localhost:8000.
 5. **test.bat** – runs the automated tests.
 
-Sign in: `admin@college.edu / admin123` (change it!). Seed also creates `coordinator@college.edu / coord1234` and `jt@college.edu / faculty1234`.
+Open the site and choose **Create account** (your own private workspace) or **Sign in**. Everyone who signs up gets separate data – colleges never see each other.
+After `seed.bat` a demo workspace also exists: `admin@college.edu / admin123`, `coordinator@college.edu / coord1234`, `jt@college.edu / faculty1234` (change or delete these on a real deployment).
+A brand-new workspace can load a sample college with one click on the dashboard.
+
+## Vercel (one project, 7 services, one domain)
+See **docs/VERCEL.md** (`vercel.json`, bindings, env vars, seeding the hosted database).
 
 ## Docker (PostgreSQL, one container per service)
 ```
@@ -65,4 +70,4 @@ See **docs/ARCHITECTURE.md** for the API reference and design decisions.
 | AI Assistant | Auto / Ask-on-conflict / Review-every-step modes; only timetable requests; compact prompts |
 
 ## Roles
-`admin` everything · `coordinator` manage data, timetables, substitutions, AI · `faculty` read-only, sees own timetable.
+Each workspace has its own users: `admin` everything · `coordinator` manage data, timetables, substitutions, AI · `faculty` read-only, sees own timetable.

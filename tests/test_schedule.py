@@ -57,11 +57,12 @@ def test_edit_cell_move_and_revision(sched_client):
     rows = t["tt"]["1"]
     # clear one period, then set it back
     d, p = next((d, p) for d, r in enumerate(rows) for p, x in enumerate(r) if x["s"] == "1")
+    orig = [int(f) for f in rows[d][p]["f"]]  # putting the ORIGINAL teacher back is always valid
     r = c.put(f"/timetables/{tid}/cell", headers=A, json={"class_id": 1, "day": d, "period": p, "subject_id": "FREE", "rev": t["rev"]})
     assert r.status_code == 200 and r.json()["rows"][d][p]["s"] == "FREE"
-    stale = c.put(f"/timetables/{tid}/cell", headers=A, json={"class_id": 1, "day": d, "period": p, "subject_id": 1, "faculty_ids": [1], "rev": t["rev"]})
+    stale = c.put(f"/timetables/{tid}/cell", headers=A, json={"class_id": 1, "day": d, "period": p, "subject_id": 1, "faculty_ids": orig, "rev": t["rev"]})
     assert stale.status_code == 409  # stale revision is refused
-    ok = c.put(f"/timetables/{tid}/cell", headers=A, json={"class_id": 1, "day": d, "period": p, "subject_id": 1, "faculty_ids": [1], "rev": r.json()["rev"]})
+    ok = c.put(f"/timetables/{tid}/cell", headers=A, json={"class_id": 1, "day": d, "period": p, "subject_id": 1, "faculty_ids": orig, "rev": r.json()["rev"]})
     assert ok.status_code == 200
     assert c.put(f"/timetables/{tid}/cell", headers=A, json={"class_id": 1, "day": d, "period": p, "subject_id": 5}).status_code == 422  # CSE subject, AIML class
     # drag & drop: dry-run, then real move of a theory block into a free period
@@ -144,6 +145,6 @@ def test_infeasible_explained(sched_client, monkeypatch):
     import schedule_service.main as m
     snap = __import__("conftest").make_snapshot()
     snap["subjects"][0]["hours"] = 60
-    monkeypatch.setattr(m, "snapshot", lambda token: snap)
+    monkeypatch.setattr(m, "snapshot", lambda token, tid=1: snap)
     r = sched_client.post("/timetables/generate", headers=A, json={})
     assert r.status_code == 422 and "teaching slots" in r.json()["detail"]

@@ -10,4 +10,4 @@ reportlab>=4.0
 openai>=1.30
 python-dotenv>=1.0
 pytest>=8.0
-# psycopg[binary]>=3.1   # needed only when a service uses PostgreSQL (docker-compose installs it)
+psycopg[binary]>=3.1   # hosted PostgreSQL (Vercel, Neon, Supabase, docker-compose)

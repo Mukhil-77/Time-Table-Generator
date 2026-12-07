@@ -56,22 +56,27 @@ async def secure(request: Request, call_next):
 async def health():
     async def ping(name, url):
         try:
-            r = await get_client().get(url + "/health", timeout=3)
+            r = await get_client().get(settings.service_url(name, "/health"), timeout=3)
             return name, r.status_code == 200
         except Exception:
             return name, False
     res = dict(await asyncio.gather(*[ping(n, u) for n, u in settings.URLS.items()]))
-    return JSONResponse({"gateway": "ok", "services": res, "healthy": all(res.values())}, status_code=200 if all(res.values()) else 503)
+    # on Vercel the services need a hosted database; tell the sign-in page when it has not been connected yet
+    setup_needed = settings.ON_VERCEL and not settings.database_configured()
+    return JSONResponse({"gateway": "ok", "services": res, "healthy": all(res.values()), "setup_needed": setup_needed,
+                         "setup_hint": "Database not connected: in Vercel open Storage, add Neon Postgres and redeploy." if setup_needed else ""},
+                        status_code=200 if all(res.values()) else 503)
 
 
 @app.api_route("/api/{service}/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], tags=["proxy"])
 async def proxy(service: str, path: str, request: Request):
     if service not in settings.URLS:
         raise HTTPException(404, "Unknown service")
-    public = service == "auth" and path == "login"
+    public = service == "auth" and path in ("login", "signup")
     if public:
-        if limited(f"login:{request.client.host if request.client else '?'}", 20):
-            raise HTTPException(429, "Too many sign-in attempts - wait a minute")
+        ip = request.client.host if request.client else "?"
+        if limited(f"{path}:{ip}", 20 if path == "login" else 10):
+            raise HTTPException(429, "Too many attempts - wait a minute and try again")
     else:
         auth = request.headers.get("authorization", "")
         if not auth.lower().startswith("bearer "):
@@ -81,7 +86,7 @@ async def proxy(service: str, path: str, request: Request):
         raise HTTPException(403, "Internal endpoint")
     headers = {k: v for k, v in request.headers.items() if k.lower() in PASS_REQ}  # never forward client-supplied service tokens
     try:
-        r = await get_client().request(request.method, f"{settings.URLS[service]}/{path}", params=request.query_params, content=await request.body(), headers=headers)
+        r = await get_client().request(request.method, settings.service_url(service, path), params=request.query_params, content=await request.body(), headers=headers)
     except httpx.HTTPError:
         raise HTTPException(503, f"{service} service is unavailable")
     return Response(r.content, status_code=r.status_code, headers={k: v for k, v in r.headers.items() if k.lower() in PASS_RESP})

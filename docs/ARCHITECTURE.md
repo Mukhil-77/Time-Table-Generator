@@ -13,10 +13,16 @@
 Browser → `/api/<service>/<path>` → gateway → `<service>/<path>`. Services never trust the gateway alone: each one validates the JWT itself.
 Service-to-service calls forward the user's token (or use `X-Service-Token` for internal events such as audit).
 
+## Multi-tenancy (workspaces)
+Every college that signs up is a **tenant**. The tenant id travels in the signed JWT (`tid`) and every service filters on it: all tables carry `tenant_id`,
+uniqueness is per tenant (`UNIQUE(tenant_id, code)` …), foreign keys are validated to belong to the same tenant, cross-tenant ids return 404/422,
+the master-data cache in schedule-service is keyed by tenant, config is stored per tenant (`setting.key = config:<tenant>`), audit and users are per tenant.
+Covered by `tests/test_tenancy.py` and `tests/e2e/signup_isolation.py`.
+
 ## Data model (key tables)
 * academic: `department(id, code*, name, head)`, `room(id, name*, type, capacity, building)`, `classgroup(id, dept_id→, year, section, strength, room_id→, hall, mentor, semester_text; unique dept+year+section)`,
   `subject(id, code*, name, dept_id→, year, type T|L, category, hours, credits, joint, faculty_ids[])`, `faculty(id, abbr*, name, dept_id→, email, max_day, max_week, active)`
-* auth: `user(id, name, email*, role, dept_id, faculty_id, active, password_hash)`, `auditlog(id, ts, user, service, action, entity, entity_id, detail)`
+* auth: `tenant(id, name)`, `user(id, tenant_id→, name, email* (platform-wide), role, dept_id, faculty_id, active, password_hash)`, `auditlog(id, tenant_id, ts, user, service, action, entity, entity_id, detail)`
 * schedule: `setting(key, value json)` (working-time config), `timetable(id, name, academic_year, term, status, rev, data json, stats json, config json snapshot)`,
   `substitution(id, date, class_id, period, subject_id, original_faculty_id, substitute_faculty_id, reason, status; unique date+class+period)`
 
@@ -32,8 +38,8 @@ Independent classes (no shared faculty) are solved separately, so large colleges
 ## API reference (all under `/api/<service>`; JSON; `Authorization: Bearer <JWT>`)
 Every CRUD collection supports `GET ?q=&sort=&order=&page=&size=&<filter>=`, `GET /{id}`, `POST`, `PATCH /{id}`, `DELETE /{id}`, `POST /bulk-delete {ids}`.
 
-**auth**: `POST /login`, `GET /me`, `POST /change-password`, CRUD `/users` (admin), `GET /audit` (admin; `POST /audit` internal)
-**academic**: CRUD `/departments`, `/classes`, `/subjects`, `/faculty`, `/rooms`, `GET /snapshot`
+**auth**: `POST /signup` (creates a workspace + its admin), `POST /login`, `PATCH /tenant`, `GET /me`, `POST /change-password`, CRUD `/users` (admin), `GET /audit` (admin; `POST /audit` internal)
+**academic**: CRUD `/departments`, `/classes`, `/subjects`, `/faculty`, `/rooms`, `GET /snapshot`, `POST /demo-data` (admin, empty workspace only)
 **schedule**: `GET|PUT /config`; `GET|POST /timetables`, `GET|PATCH|DELETE /timetables/{id}`, `POST /timetables/generate` (`replace_id` = Auto Arrange),
 `POST /timetables/{id}/(clone|validate|publish|unpublish|sync|assign-rooms)`, `PUT /timetables/{id}/cell`, `POST /timetables/{id}/move` (`dry_run`, `auto`); CRUD `/substitutions`
 **report**: `GET /dashboard`, `/workload`, `/rooms`, `/export/{pdf|xlsx}?tid=&kind=class|faculty&ids=`

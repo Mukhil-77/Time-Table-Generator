@@ -15,8 +15,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from tt_common.security import create_token  # noqa: E402
 
 
-def hdr(role="admin", uid=1, dept=None, fid=None):
-    return {"Authorization": "Bearer " + create_token(uid, role, role.title(), dept, fid)}
+def hdr(role="admin", uid=1, dept=None, fid=None, tid=1):
+    return {"Authorization": "Bearer " + create_token(uid, role, role.title(), dept, fid, tid)}
 
 
 @pytest.fixture(scope="session")
@@ -52,9 +52,13 @@ def make_snapshot():
     return {"departments": deps, "rooms": rooms, "classes": classes, "subjects": subs, "faculty": fac}
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def sched_client():
     import schedule_service.main as m
-    m.snapshot = lambda token: make_snapshot()
-    with TestClient(m.app) as c:
-        yield c
+    real = m.snapshot
+    m.snapshot = lambda token, tid=1: make_snapshot()
+    try:
+        with TestClient(m.app) as c:
+            yield c
+    finally:
+        m.snapshot = real

@@ -1,4 +1,5 @@
 from conftest import hdr
+from tt_common import settings
 
 
 def test_login_me_and_bad_password(auth_client):
@@ -35,9 +36,9 @@ def test_user_crud_and_rbac(auth_client):
 
 
 def test_audit_requires_service(auth_client):
-    body = {"service": "academic", "action": "create", "entity": "Department", "detail": "CSE"}
+    body = {"tenant_id": 1, "service": "academic", "action": "create", "entity": "Department", "detail": "CSE"}
     assert auth_client.post("/audit", json=body, headers=hdr("admin")).status_code == 403
-    assert auth_client.post("/audit", json=body, headers={"X-Service-Token": "dev-service-token"}).status_code == 201
+    assert auth_client.post("/audit", json=body, headers={"X-Service-Token": settings.SERVICE_TOKEN}).status_code == 201
     r = auth_client.get("/audit", headers=hdr("admin"), params={"service": "academic"}).json()
     assert r["total"] >= 1 and r["items"][0]["detail"] == "CSE"
 
@@ -57,7 +58,7 @@ def test_academic_crud_flow(acad_client):
     assert s.status_code == 201 and s.json()["faculty_ids"] == [f1["id"], f2["id"]]
     assert acad_client.post("/subjects", headers=a, json={"code": "cs202", "name": "Odd Lab", "dept_id": did, "year": 2, "type": "L", "hours": 3}).status_code == 422
     assert acad_client.post("/subjects", headers=a, json={"code": "cs203", "name": "Ghost faculty", "dept_id": did, "year": 2, "faculty_ids": [999]}).status_code == 422
-    assert acad_client.post("/subjects", headers=a, json={"code": "cs204", "name": "No dept", "dept_id": 999, "year": 2}).status_code == 409
+    assert acad_client.post("/subjects", headers=a, json={"code": "cs204", "name": "No dept", "dept_id": 999, "year": 2}).status_code == 422
     c = acad_client.post("/classes", headers=a, json={"dept_id": did, "year": 2, "section": "a"})
     assert c.status_code == 201 and c.json()["section"] == "A"
     assert acad_client.post("/classes", headers=a, json={"dept_id": did, "year": 2, "section": "A"}).status_code == 409

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, Building2, CheckCircle2, DoorOpen, GraduationCap, Users, XCircle } from "lucide-react";
 import { api } from "../api";
-import { useAuth, useMaster } from "../store";
+import { toast, useAuth, useMaster } from "../store";
 import { Bar, Card, Donut, Empty, PageHead, Pill, Spinner } from "../components/ui";
 import { fmtDate, fmtTime } from "../util";
 
@@ -19,6 +19,7 @@ export default function Dashboard() {
   const [d, setD] = useState<Dash | null>(null);
   const [err, setErr] = useState("");
   const [log, setLog] = useState<any[]>([]);
+  const [loadingDemo, setLoadingDemo] = useState(false);
   useEffect(() => {
     api.get("/report/dashboard").then(setD).catch((e) => setErr(e.message));
     if (user?.role === "admin") api.get("/auth/audit", { size: 6 }).then((r) => setLog(r.items)).catch(() => {});
@@ -41,7 +42,12 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
-      {!d.timetable ? <Card><Empty title="No timetable yet" text="Create one in the Timetable Builder, or run seed.bat for sample data." action={user?.role !== "faculty" && <button className="btn pri" onClick={() => nav("/builder")}>Create timetable</button>} /></Card> : (
+      {!d.timetable ? <Card>{c.departments === 0 && user?.role === "admin" ? (
+        <Empty title="Welcome — your workspace is empty" text="This workspace is private to you. Start with a ready-made sample college (5 departments, 40 faculty, 90 subjects, 15 classes, 26 rooms) to explore everything, or enter your own data from scratch."
+          action={<div className="row wrap" style={{ justifyContent: "center" }}>
+            <button className="btn pri" disabled={loadingDemo} onClick={async () => { setLoadingDemo(true); try { await api.post("/academic/demo-data"); await m.refresh(); setD(await api.get("/report/dashboard")); toast("Sample college loaded — now open the Timetable Builder and generate a timetable"); } catch (e: any) { toast(e.message, "err"); } finally { setLoadingDemo(false); } }}>{loadingDemo ? "Loading…" : "Load sample college"}</button>
+            <button className="btn" onClick={() => nav("/departments")}>Start from scratch</button><button className="btn" onClick={() => nav("/assistant")}>Ask the AI Assistant</button></div>} />
+      ) : <Empty title="No timetable yet" text="Create one in the Timetable Builder with the solver." action={user?.role !== "faculty" && <button className="btn pri" onClick={() => nav("/builder")}>Create timetable</button>} />}</Card> : (
         <>
           <div className="grid g3 mb">
             <Card title="Workload Summary" right={<span className="mut sm">{d.timetable.name}</span>}>

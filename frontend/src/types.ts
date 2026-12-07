@@ -1,4 +1,4 @@
-export interface User { id: number; name: string; email: string; role: "admin" | "coordinator" | "faculty"; dept_id: number | null; faculty_id: number | null; active: boolean }
+export interface User { tenant_id: number; tenant_name: string; id: number; name: string; email: string; role: "admin" | "coordinator" | "faculty"; dept_id: number | null; faculty_id: number | null; active: boolean }
 export interface Dept { id: number; code: string; name: string; head: string | null }
 export interface Room { id: number; name: string; type: "classroom" | "lab" | "hall"; capacity: number; building: string }
 export interface ClassGroup { id: number; dept_id: number; year: number; section: string; strength: number; room_id: number | null; hall: string; mentor: string; semester_text: string }

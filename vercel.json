@@ -1,49 +1,64 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "app": {
-      "root": ".",
-      "framework": "fastapi"
-    },
     "frontend": {
       "root": "frontend",
-      "framework": "vite"
-    },
-    "common": {
-      "root": "libs/common",
-      "framework": "fastapi"
-    },
-    "academic": {
-      "root": "services/academic",
-      "framework": "fastapi"
-    },
-    "ai": {
-      "root": "services/ai",
-      "framework": "fastapi"
-    },
-    "auth": {
-      "root": "services/auth",
-      "framework": "fastapi"
+      "framework": "vite",
+      "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
     },
     "gateway": {
       "root": "services/gateway",
-      "framework": "fastapi"
+      "framework": "fastapi",
+      "entrypoint": "gateway.main:app",
+      "functions": { "**/*.py": { "maxDuration": 300 } },
+      "bindings": [
+        { "type": "service", "service": "auth", "format": "url", "env": "AUTH_URL" },
+        { "type": "service", "service": "academic", "format": "url", "env": "ACADEMIC_URL" },
+        { "type": "service", "service": "schedule", "format": "url", "env": "SCHEDULE_URL" },
+        { "type": "service", "service": "report", "format": "url", "env": "REPORT_URL" },
+        { "type": "service", "service": "ai", "format": "url", "env": "AI_URL" }
+      ]
     },
-    "report": {
-      "root": "services/report",
-      "framework": "fastapi"
+    "auth": {
+      "root": "services/auth",
+      "framework": "fastapi",
+      "entrypoint": "auth_service.main:app"
+    },
+    "academic": {
+      "root": "services/academic",
+      "framework": "fastapi",
+      "entrypoint": "academic_service.main:app",
+      "bindings": [{ "type": "service", "service": "auth", "format": "url", "env": "AUTH_URL" }]
     },
     "schedule": {
       "root": "services/schedule",
-      "framework": "fastapi"
+      "framework": "fastapi",
+      "entrypoint": "schedule_service.main:app",
+      "functions": { "**/*.py": { "maxDuration": 300 } },
+      "bindings": [
+        { "type": "service", "service": "academic", "format": "url", "env": "ACADEMIC_URL" },
+        { "type": "service", "service": "auth", "format": "url", "env": "AUTH_URL" }
+      ]
+    },
+    "report": {
+      "root": "services/report",
+      "framework": "fastapi",
+      "entrypoint": "report_service.main:app",
+      "functions": { "**/*.py": { "maxDuration": 60 } },
+      "bindings": [
+        { "type": "service", "service": "academic", "format": "url", "env": "ACADEMIC_URL" },
+        { "type": "service", "service": "schedule", "format": "url", "env": "SCHEDULE_URL" }
+      ]
+    },
+    "ai": {
+      "root": "services/ai",
+      "framework": "fastapi",
+      "entrypoint": "ai_service.main:app",
+      "functions": { "**/*.py": { "maxDuration": 60 } }
     }
   },
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": {
-        "service": "app"
-      }
-    }
+    { "source": "/api/(.*)", "destination": { "service": "gateway" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
   ]
 }

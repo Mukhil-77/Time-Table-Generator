@@ -4,3 +4,4 @@ sqlmodel>=0.0.16
 pyjwt>=2.8
 httpx>=0.27
 ortools>=9.12
+psycopg[binary]>=3.1

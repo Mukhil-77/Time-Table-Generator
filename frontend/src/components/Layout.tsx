@@ -32,6 +32,7 @@ export default function Layout() {
     <div className="shell">
       <aside className="side">
         <div className="brand"><div className="lg"><CalendarClock size={20} /></div><div><b>Timetable &amp; Substitution</b><span>Management System</span></div></div>
+        <div className="pill" style={{ justifyContent: "center", whiteSpace: "normal", textAlign: "center" }} title="Your private workspace">{user?.tenant_name}</div>
         <nav className="nav" aria-label="Main">
           {NAV.filter((n) => !n.roles || (user && n.roles.includes(user.role))).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? "active" : "")}><n.icon size={18} />{n.label}</NavLink>
